@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>行情盯盘</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/style.css?v=5">
+</head>
+<body>
+<header class="bar">
+  <div class="brand">行情盯盘</div>
+  <nav class="seg page-seg" id="pageSeg" role="tablist" aria-label="视图切换">
+    <button role="tab" data-page="futures" aria-selected="true" aria-pressed="true">外盘期货</button>
+    <button role="tab" data-page="etf" aria-selected="false" aria-pressed="false">美股ETF</button>
+  </nav>
+  <div class="conn" id="conn" data-state="init"><i></i><span id="connText">连接中…</span></div>
+  <div class="updated">刷新 <span id="lastRefresh" class="num">--:--:--</span></div>
+  <div class="spacer"></div>
+  <div class="seg" id="seg" role="group" aria-label="刷新频率">
+    <button data-iv="3">3s</button><button data-iv="5">5s</button><button data-iv="10">10s</button>
+  </div>
+  <button class="refresh" id="refreshBtn" title="立即刷新" aria-label="立即刷新">
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v4h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+</header>
+
+<main class="grid" id="grid"></main>
+
+<main class="etf-view" id="etfView" hidden>
+  <section class="etf-section" data-group="SP500">
+    <div class="etf-sec-head">
+      <div class="etf-sec-title">
+        <h2>标普500 ETF</h2>
+        <span class="etf-cnt num" id="cntSP500">--</span>
+      </div>
+      <div class="etf-bench num" id="benchSP500"></div>
+    </div>
+    <div class="etf-table-wrap">
+      <div class="etf-table">
+        <div class="etf-thead" data-group="SP500">
+          <button class="th left" data-sort="id">名称 / 代码<i></i></button>
+          <button class="th" data-sort="price">最新价<i></i></button>
+          <button class="th" data-sort="change_pct">涨跌幅<i></i></button>
+          <button class="th" data-sort="est_nav">预估净值<i></i></button>
+          <button class="th" data-sort="official_premium_pct">官方溢价<i></i></button>
+          <button class="th" data-sort="premium_pct">估算溢价<i></i></button>
+          <button class="th" data-sort="high">最高 / 最低<i></i></button>
+          <button class="th" data-sort="prev_close">昨收<i></i></button>
+          <div class="th center nosort">当日分时</div>
+          <div class="th nosort">时间 / 状态</div>
+        </div>
+        <div class="etf-tbody" id="tbodySP500"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="etf-section" data-group="NDX100">
+    <div class="etf-sec-head">
+      <div class="etf-sec-title">
+        <h2>纳指100 ETF</h2>
+        <span class="etf-cnt num" id="cntNDX100">--</span>
+      </div>
+      <div class="etf-bench num" id="benchNDX100"></div>
+    </div>
+    <div class="etf-table-wrap">
+      <div class="etf-table">
+        <div class="etf-thead" data-group="NDX100">
+          <button class="th left" data-sort="id">名称 / 代码<i></i></button>
+          <button class="th" data-sort="price">最新价<i></i></button>
+          <button class="th" data-sort="change_pct">涨跌幅<i></i></button>
+          <button class="th" data-sort="est_nav">预估净值<i></i></button>
+          <button class="th" data-sort="official_premium_pct">官方溢价<i></i></button>
+          <button class="th" data-sort="premium_pct">估算溢价<i></i></button>
+          <button class="th" data-sort="high">最高 / 最低<i></i></button>
+          <button class="th" data-sort="prev_close">昨收<i></i></button>
+          <div class="th center nosort">当日分时</div>
+          <div class="th nosort">时间 / 状态</div>
+        </div>
+        <div class="etf-tbody" id="tbodyNDX100"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="prem-pop num" id="premPop" hidden></div>
+
+<template id="cardTpl">
+  <section class="card" data-dir="flat" tabindex="0" role="button" aria-label="点击查看K线">
+    <div class="head">
+      <div class="names"><h2 class="cn"></h2><span class="en"></span></div>
+      <span class="badge" data-kind="error"><i></i><span class="btxt">等待数据</span></span>
+    </div>
+    <div class="quote">
+      <div class="price num">--</div>
+      <div class="chg num"><span class="abs">--</span><span class="pct">--</span></div>
+      <span class="khint">K线 ›</span>
+    </div>
+    <dl class="stats num">
+      <div><dt>最高</dt><dd class="high">--</dd></div>
+      <div><dt>最低</dt><dd class="low">--</dd></div>
+      <div><dt class="prevLabel">昨结</dt><dd class="prev">--</dd></div>
+      <div><dt>时间</dt><dd class="time">--</dd></div>
+    </dl>
+    <div class="chart">
+      <svg class="spark" preserveAspectRatio="none"></svg>
+      <div class="tip num" hidden></div>
+      <div class="empty">暂无分时数据</div>
+    </div>
+  </section>
+</template>
+
+<template id="etfRowTpl">
+  <div class="etf-row" data-dir="flat" tabindex="0" role="button" aria-label="点击查看K线">
+    <div class="cell name-cell">
+      <span class="r-cn"></span>
+      <span class="r-code num"></span>
+    </div>
+    <div class="cell num r-price">--</div>
+    <div class="cell num chg-cell">
+      <span class="r-pct">--</span>
+      <span class="r-abs">--</span>
+    </div>
+    <div class="cell num nav-cell">
+      <span class="r-est">--</span>
+      <span class="r-navsub"></span>
+    </div>
+    <div class="cell num off-prem-cell">
+      <span class="prem-pill off-prem-pill" data-tier="flat">--</span>
+    </div>
+    <div class="cell num prem-cell">
+      <span class="prem-pill" data-tier="flat">--</span>
+    </div>
+    <div class="cell num hl-cell">
+      <span class="r-high">--</span>
+      <span class="r-low">--</span>
+    </div>
+    <div class="cell num r-prev">--</div>
+    <div class="cell chart-cell">
+      <div class="r-chart">
+        <svg class="spark" preserveAspectRatio="none"></svg>
+        <div class="tip num" hidden></div>
+        <div class="empty">暂无分时</div>
+      </div>
+    </div>
+    <div class="cell meta-cell">
+      <span class="r-time num">--</span>
+      <span class="r-badge" data-kind="error"><i></i><span class="r-btxt">等待</span></span>
+    </div>
+  </div>
+</template>
+
+<div class="modal" id="klineModal" hidden role="dialog" aria-modal="true" aria-labelledby="mCn">
+  <div class="modal-panel">
+    <div class="m-head">
+      <div class="m-title">
+        <h2 id="mCn">--</h2>
+        <span class="en" id="mEn"></span>
+        <div class="m-live num" id="mLive" data-dir="flat">
+          <span class="m-px" id="mPx">--</span>
+          <span class="m-chg" id="mChg">--</span>
+        </div>
+      </div>
+      <div class="m-ctrl">
+        <div class="seg" id="kPeriodSeg" role="group" aria-label="K线周期">
+          <button data-p="day" aria-pressed="true">日K</button>
+          <button data-p="week" aria-pressed="false">周K</button>
+          <button data-p="month" aria-pressed="false">月K</button>
+        </div>
+        <button class="m-close" id="mClose" title="关闭 (ESC)" aria-label="关闭">×</button>
+      </div>
+    </div>
+    <div class="m-hud num" id="mHud"></div>
+    <div class="m-stage" id="mStage">
+      <canvas class="kcanvas" id="kCanvas"></canvas>
+      <div class="m-msg" id="mMsg" hidden></div>
+    </div>
+    <div class="m-foot">
+      <span id="mMeta">--</span>
+      <span class="m-keys">滚轮缩放 · 拖拽平移 · 双击复位 · ESC 关闭</span>
+    </div>
+  </div>
+</div>
+
+<script src="/static/app.js?v=6"></script>
+</body>
+</html>
